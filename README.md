@@ -1,10 +1,11 @@
-# Helix SROP — [Your Name]
+# Helix SROP 
 
 ## Setup
 
 ```bash
-git clone <your-repo>
-cd helix-srop
+git clone https://github.com/adityakanamadi281/Helix-Stateful-RAG-Orchestration-Pipeline.git 
+cd Helix-Stateful-RAG-Orchestration-Pipeline
+
 uv sync
 cp .env.example .env  # fill in GOOGLE_API_KEY
 uv run python -m app.rag.ingest --path docs/
