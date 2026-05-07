@@ -13,23 +13,8 @@ class DocChunk:
     metadata: dict
 
 
-async def rerank(query: str, chunks: list[DocChunk]) -> list[DocChunk]:
-    """
-    Keyword overlap reranking.
-    """
-    scored = []
-
-    for c in chunks:
-        # Simple overlap score
-        score = len(set(query.lower().split()) & set(c.content.lower().split()))
-        scored.append((score, c))
-
-    scored.sort(reverse=True, key=lambda x: x[0])
-
-    return [c for _, c in scored[:3]]
-
-
-async def search_docs(query: str, k: int = 5, product_area=None):
+async def _retrieve_docs(query: str, k: int = 5) -> list[DocChunk]:
+    """Retrieve top-k chunks from the vector store. Returns structured DocChunk list."""
     results = collection.query(query_texts=[query], n_results=k)
 
     docs = []
@@ -42,15 +27,26 @@ async def search_docs(query: str, k: int = 5, product_area=None):
                 metadata=results["metadatas"][0][i],
             )
         )
+    return docs
 
 
+async def rerank(query: str, chunks: list[DocChunk]) -> list[DocChunk]:
+    scored = []
+    for c in chunks:
+        score = len(set(query.lower().split()) & set(c.content.lower().split()))
+        scored.append((score, c))
+    scored.sort(reverse=True, key=lambda x: x[0])
+    return [c for _, c in scored[:3]]
+
+
+async def search_docs(query: str, k: int = 5) -> str:
+    """
+    Search the Helix product documentation and return matching chunks.
+    Use this tool for any Helix product or documentation question.
+    """
+    docs = await _retrieve_docs(query, k)
     reranked = await rerank(query, docs)
-
-
-    return {
-        "result": "\n\n".join(
-            f"[{c.chunk_id}] (score={c.score:.2f}): {c.content}"
-            for c in reranked
-        )
-    }
-
+    return "\n\n".join(
+        f"[{c.chunk_id}] (score={c.score:.2f}, source={c.metadata.get('source', 'unknown')}):\n{c.content}"
+        for c in reranked
+    )

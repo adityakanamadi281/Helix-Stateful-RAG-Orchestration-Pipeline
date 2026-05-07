@@ -33,6 +33,11 @@ class PipelineResult:
 from app.srop.guardrails import is_out_of_scope, redact_pii
 
 
+def _extract_ticket_ids(text: str) -> list[str]:
+    """Extract ticket IDs like TICK-XXXXXXXX from text."""
+    return re.findall(r"TICK-[A-Z0-9]{8}", text)
+
+
 # ── Retry-capable ADK call ───────────────────────────────────────────────────
 @retry(
     retry=retry_if_exception_type(_ResourceExhaustedError),
@@ -86,13 +91,9 @@ async def _call_adk(runner, user_id, session_id, message, state_delta):
                         tc["result"] = output
                         break
 
-            # Robust chunk extraction
+            # Extract chunk IDs from tool response text
             try:
-                if isinstance(output, dict) and "result" in output:
-                    text = str(output["result"])
-                else:
-                    text = str(output)
-
+                text = str(output)
                 found_chunks = re.findall(r"chunk_[a-zA-Z0-9]+", text)
                 if found_chunks:
                     chunk_ids.update(found_chunks)
@@ -172,15 +173,24 @@ async def run(session_id: str, user_message: str, db: AsyncSession):
     # Extract chunk IDs from tool_calls (backup)
     try:
         for tc in tool_calls:
-            tc_result = tc.get("result")
-
-            if isinstance(tc_result, dict) and "result" in tc_result:
-                text = str(tc_result["result"])
-            else:
-                text = str(tc_result)
-
+            text = str(tc.get("result", ""))
             found = re.findall(r"chunk_[a-zA-Z0-9]+", text)
             chunk_ids.update(found)
+            found_tickets = _extract_ticket_ids(text)
+            for tid in found_tickets:
+                if tid not in state.open_ticket_ids:
+                    state.open_ticket_ids.append(tid)
+    except Exception:
+        pass
+
+    # Extract ticket IDs from tool results
+    try:
+        for tc in tool_calls:
+            tc_text = str(tc.get("result", ""))
+            found_tickets = _extract_ticket_ids(tc_text)
+            for tid in found_tickets:
+                if tid not in state.open_ticket_ids:
+                    state.open_ticket_ids.append(tid)
     except Exception:
         pass
 
@@ -280,7 +290,7 @@ async def run_stream(session_id: str, user_message: str, db: AsyncSession):
                         tc["result"] = fr.response
                         break
                 # Extract chunks
-                text = str(fr.response["result"]) if isinstance(fr.response, dict) and "result" in fr.response else str(fr.response)
+                text = str(fr.response)
                 chunk_ids.update(re.findall(r"chunk_[a-zA-Z0-9]+", text))
 
     except Exception as e:
@@ -290,6 +300,17 @@ async def run_stream(session_id: str, user_message: str, db: AsyncSession):
         db_context.reset(token)
 
     if routed_to == "unknown": routed_to = "smalltalk"
+
+    # Extract ticket IDs from tool results
+    try:
+        for tc in tool_calls:
+            text = str(tc.get("result", ""))
+            found_tickets = _extract_ticket_ids(text)
+            for tid in found_tickets:
+                if tid not in state.open_ticket_ids:
+                    state.open_ticket_ids.append(tid)
+    except Exception:
+        pass
 
     state.turn_count += 1
     state.last_agent = routed_to

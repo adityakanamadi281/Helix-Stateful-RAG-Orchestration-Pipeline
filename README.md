@@ -42,7 +42,7 @@ curl -s -X POST localhost:8000/v1/chat/$SESSION \
 ## Design Decisions
 
 ### State persistence (which pattern and why)
-I used **Pattern 3** from the ADK guide because it is the most efficient for managing custom session metadata. By persisting `SessionState` in SQLite and passing it as a `state_delta` to the ADK runner, agents can access critical user context (like `plan_tier`) via `ReadonlyContext` without needing the full message history to be re-parsed for every turn.
+I used **Pattern 3** from the ADK guide because it is the most efficient for managing custom session metadata. By persisting `SessionState` in SQLite and passing it as a `state_delta` to the ADK runner, agents can access critical user context (like `plan_tier` and `open_ticket_ids`) via `ReadonlyContext` without needing the full message history to be re-parsed for every turn. This allows agents to seamlessly reference tickets created during the session.
 
 ### Chunking strategy
 I used **fixed-size chunking** (512 characters with a 64-character overlap) because it provides consistent granularity for technical documentation. The overlap ensures that context spanning across chunk boundaries is preserved, which is vital for the Knowledge Specialist to provide accurate citations.
@@ -65,4 +65,7 @@ I chose **Chroma** because it offers a simple, serverless persistence model via 
 - [x] E5: Guardrails (PII redaction and out-of-scope query detection)
 - [x] E6: Docker (Containerized application with `docker-compose`)
 - [x] E7: Eval harness (Automated routing accuracy testing)
+- [x] E8: Trace enhancements (Structured `TraceResponse` including `latency_ms` and `tool_calls`)
+- [x] E9: State expansion (Tracking `open_ticket_ids` across turns for better escalation handling)
+- [x] Tests: Enabled and fixed retriever component tests
 

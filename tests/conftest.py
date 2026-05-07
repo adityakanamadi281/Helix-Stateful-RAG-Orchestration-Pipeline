@@ -1,25 +1,27 @@
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.main import app
+
+
 @pytest.fixture
 def mock_adk(monkeypatch):
     from app.srop.pipeline import PipelineResult
     from app.db.models import AgentTrace
     import uuid
-    import time
 
     async def mock_run(session_id: str, user_message: str, db):
         trace_id = str(uuid.uuid4())
 
-        # Simulate knowledge routing
         if "rotate" in user_message.lower():
             routed_to = "knowledge"
             reply = "Rotate deploy key using settings [chunk_123]"
             chunk_ids = ["chunk_123"]
-
         else:
             routed_to = "account"
             reply = "Your plan is pro"
             chunk_ids = []
 
-        # IMPORTANT: insert trace into DB (required for test)
         trace = AgentTrace(
             trace_id=trace_id,
             session_id=session_id,
@@ -32,13 +34,15 @@ def mock_adk(monkeypatch):
         db.add(trace)
         await db.commit()
 
-        return PipelineResult(
-            content=reply,
-            routed_to=routed_to,
-            trace_id=trace_id,
-        )
+        return PipelineResult(content=reply, routed_to=routed_to, trace_id=trace_id)
 
     monkeypatch.setattr("app.srop.pipeline.run", mock_run)
-
     yield
 
+
+@pytest.fixture
+async def client():
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as ac:
+        yield ac
