@@ -12,6 +12,22 @@ uv run python -m app.rag.ingest --path docs/
 uv run uvicorn app.main:app --reload
 ```
 
+## Running with Docker
+
+You can easily run the application using Docker Compose. Ensure you have copied `.env.example` to `.env` and filled in your `GOOGLE_API_KEY`.
+
+1. **Build and start the container:**
+```bash
+docker-compose up --build
+```
+This will start the application on port `8000` and automatically mount your `chroma_db` and SQLite database (`helix_srop.db`) so your data persists.
+
+2. **Stop the container:**
+Use `Ctrl+C` in the terminal, or run:
+```bash
+docker-compose down
+```
+
 ## Quick Test
 
 ```bash
