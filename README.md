@@ -3,8 +3,8 @@
 ## Setup
 
 ```bash
-git clone https://github.com/adityakanamadi281/Helix-Stateful-RAG-Orchestration-Pipeline.git 
-cd Helix-Stateful-RAG-Orchestration-Pipeline
+git clone https://github.com/adityakanamadi281/helix-srop.git
+cd helix-srop
 
 uv sync
 cp .env.example .env  # fill in GOOGLE_API_KEY
